@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FixMyRoad v3 – Smart Civic Reporting</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+<!-- ══════════════════════════════════════
+     AUTH OVERLAY
+══════════════════════════════════════ -->
+<div id="authOverlay" class="auth-overlay">
+  <div class="auth-box">
+    <div class="auth-brand">
+      <span class="brand-icon">🛣️</span>
+      <h1>Fix<span>My</span>Road</h1>
+      <p>Smart Civic Reporting Portal v3</p>
+    </div>
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tabLogin"  onclick="switchAuthTab('login')">Login</button>
+      <button class="auth-tab"        id="tabSignup" onclick="switchAuthTab('signup')">Sign Up</button>
+    </div>
+
+    <!-- LOGIN -->
+    <form id="loginForm" class="auth-form" onsubmit="handleLogin(event)">
+      <div class="afield">
+        <label>Email</label>
+        <input type="email" id="loginEmail" placeholder="you@email.com" required />
+      </div>
+      <div class="afield">
+        <label>Password</label>
+        <div class="pass-wrap">
+          <input type="password" id="loginPassword" placeholder="••••••••" required />
+          <button type="button" class="eye-btn" onclick="togglePass('loginPassword',this)">👁</button>
+        </div>
+      </div>
+      <div class="auth-error hidden" id="loginError"></div>
+      <button type="submit" class="btn-auth">Login →</button>
+      <p class="auth-hint">Admin: <b>admin@fix.com</b> / <b>admin123</b></p>
+    </form>
+
+    <!-- SIGNUP -->
+    <form id="signupForm" class="auth-form hidden" onsubmit="handleSignup(event)">
+      <div class="afield">
+        <label>Full Name</label>
+        <input type="text" id="signupName" placeholder="Your full name" required />
+      </div>
+      <div class="afield">
+        <label>Phone (optional)</label>
+        <input type="tel" id="signupPhone" placeholder="+91 XXXXX XXXXX" />
+      </div>
+      <div class="afield">
+        <label>Email</label>
+        <input type="email" id="signupEmail" placeholder="you@email.com" required />
+      </div>
+      <div class="afield">
+        <label>Password</label>
+        <div class="pass-wrap">
+          <input type="password" id="signupPassword" placeholder="Min 6 characters" required minlength="6" />
+          <button type="button" class="eye-btn" onclick="togglePass('signupPassword',this)">👁</button>
+        </div>
+      </div>
+      <div class="auth-error hidden" id="signupError"></div>
+      <button type="submit" class="btn-auth">Create Account →</button>
+    </form>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════
+     MAIN APP
+══════════════════════════════════════ -->
+<div id="app" class="hidden">
+
+  <!-- TOP NAV -->
+  <nav class="topnav">
+    <div class="nav-brand">🛣️ Fix<span>My</span>Road</div>
+    <div class="nav-links" id="navLinks">
+      <button class="nav-btn" onclick="showView('dashboard')">🏠 Home</button>
+      <button class="nav-btn" onclick="showView('report')">📋 Report</button>
+      <button class="nav-btn" onclick="showView('map')">🗺️ Map</button>
+      <button class="nav-btn" onclick="showView('leaderboard')">🏆 Leaders</button>
+      <button class="nav-btn" onclick="showView('analytics')">📊 Analytics</button>
+      <button class="nav-btn" id="adminNavBtn" onclick="showView('admin')" style="display:none">⚙️ Admin</button>
+    </div>
+    <div class="nav-right">
+      <!-- Notification bell -->
+      <div class="notif-wrap">
+        <button class="icon-btn" id="notifBell" onclick="toggleNotifPanel()">🔔<span class="notif-dot hidden" id="notifDot"></span></button>
+        <div class="notif-panel hidden" id="notifPanel">
+          <div class="notif-head">Notifications <button class="link-btn" onclick="clearNotifs()">Clear all</button></div>
+          <div id="notifList"><p class="empty-state" style="padding:16px">No notifications</p></div>
+        </div>
+      </div>
+      <!-- Theme toggle -->
+      <button class="icon-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">🌙</button>
+      <!-- User -->
+      <div class="nav-user" onclick="showView('profile')">
+        <div class="user-avatar" id="navAvatar">U</div>
+        <div>
+          <div id="navUsername" class="nav-uname">User</div>
+          <div id="navPoints"   class="nav-pts">0 pts</div>
+        </div>
+      </div>
+      <button class="btn-logout" onclick="logout()" title="Logout">↩ Out</button>
+      <button class="hamburger" onclick="toggleMobileNav()">☰</button>
+    </div>
+  </nav>
+
+  <!-- Mobile nav -->
+  <div class="mobile-nav hidden" id="mobileNav">
+    <button onclick="showView('dashboard');toggleMobileNav()">🏠 Home</button>
+    <button onclick="showView('report');toggleMobileNav()">📋 Report</button>
+    <button onclick="showView('map');toggleMobileNav()">🗺️ Map</button>
+    <button onclick="showView('leaderboard');toggleMobileNav()">🏆 Leaderboard</button>
+    <button onclick="showView('analytics');toggleMobileNav()">📊 Analytics</button>
+    <button id="adminMobileBtn" onclick="showView('admin');toggleMobileNav()" style="display:none">⚙️ Admin</button>
+    <button onclick="showView('profile');toggleMobileNav()">👤 Profile</button>
+    <button onclick="logout()">↩ Logout</button>
+  </div>
+
+  <!-- ═══ DASHBOARD ═══ -->
+  <div id="view-dashboard" class="view active-view">
+    <div class="view-inner">
+      <div class="dash-hero">
+        <div class="dash-hero-text">
+          <p class="dash-greeting" id="dashGreeting">Good morning,</p>
+          <h2 class="dash-name"   id="dashName">Citizen 👋</h2>
+          <p class="dash-sub">Help make our roads safer — one report at a time.</p>
+          <div class="dash-actions">
+            <button class="btn-cta" onclick="showView('report')">+ New Report</button>
+            <button class="btn-cta-outline" onclick="showView('map')">🗺️ View Map</button>
+          </div>
+        </div>
+        <div class="dash-badge-box">
+          <div class="big-badge"  id="dashBadge">🌱</div>
+          <div class="badge-label" id="dashLevel">Beginner</div>
+          <div class="badge-pts"   id="dashPts">0 pts</div>
+          <div class="progress-wrap" style="margin-top:8px;width:100px">
+            <div class="progress-bar" id="dashProgress" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card"><div class="stat-icon">📊</div><div class="stat-num" id="statTotal">0</div><div class="stat-label">Total Reports</div></div>
+        <div class="stat-card"><div class="stat-icon">✅</div><div class="stat-num" id="statResolved">0</div><div class="stat-label">Resolved</div></div>
+        <div class="stat-card"><div class="stat-icon">⏳</div><div class="stat-num" id="statPending">0</div><div class="stat-label">Pending</div></div>
+        <div class="stat-card"><div class="stat-icon">⚡</div><div class="stat-num" id="statInProgress">0</div><div class="stat-label">In Progress</div></div>
+        <div class="stat-card"><div class="stat-icon">👥</div><div class="stat-num" id="statUsers">0</div><div class="stat-label">Citizens</div></div>
+      </div>
+
+      <!-- My recent reports -->
+      <div class="section-head">
+        <h3>My Recent Reports</h3>
+        <button class="link-btn" onclick="showView('profile')">See all →</button>
+      </div>
+      <div id="recentReports" class="reports-grid"></div>
+
+      <!-- Community feed -->
+      <div class="section-head" style="margin-top:32px">
+        <h3>🌍 Community Feed</h3>
+        <button class="link-btn" onclick="showView('map')">View Map →</button>
+      </div>
+      <div id="communityFeed" class="reports-grid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ REPORT FORM ═══ -->
+  <div id="view-report" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>📋 File a Report</h2><p>Report a road issue in your area</p></div>
+      <div class="form-layout">
+        <div class="card form-card">
+          <form id="reportForm" onsubmit="handleReportSubmit(event)">
+
+            <!-- Image -->
+            <div class="field">
+              <label>Photo <span class="req">*</span></label>
+              <div class="upload-zone" id="uploadZone">
+                <input type="file" id="imgInput" accept="image/*" hidden />
+                <div id="uploadPlaceholder" class="upload-ph">
+                  <div class="uph-icon">📷</div>
+                  <p>Click or drag & drop</p>
+                  <small>JPG · PNG · WEBP · max 10MB</small>
+                </div>
+                <img id="imgPreview" class="img-preview hidden" alt="preview" />
+                <button type="button" class="remove-img hidden" id="removeImg">✕ Remove</button>
+              </div>
+            </div>
+
+            <!-- Issue Type -->
+            <div class="field">
+              <label>Issue Type <span class="req">*</span></label>
+              <div class="type-grid">
+                <label class="type-btn"><input type="radio" name="issueType" value="Pothole"       checked /> 🕳️ Pothole</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Water Logging"        /> 💧 Water Logging</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Road Crack"           /> ⚡ Road Crack</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Garbage"              /> 🗑️ Garbage</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Streetlight Issue"    /> 💡 Streetlight</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Footpath Damage"      /> 🚶 Footpath</label>
+                <label class="type-btn"><input type="radio" name="issueType" value="Other"                /> 🔧 Other</label>
+              </div>
+            </div>
+
+            <!-- Severity -->
+            <div class="field">
+              <label>Severity</label>
+              <div class="sev-row">
+                <label class="sev-btn"><input type="radio" name="severity" value="Low"    /> 🟡 Low</label>
+                <label class="sev-btn"><input type="radio" name="severity" value="Medium" checked /> 🟠 Medium</label>
+                <label class="sev-btn"><input type="radio" name="severity" value="High"   /> 🔴 High</label>
+                <label class="sev-btn"><input type="radio" name="severity" value="Critical"/> 🚨 Critical</label>
+              </div>
+            </div>
+
+            <!-- Description -->
+            <div class="field">
+              <label>Description <span class="req">*</span></label>
+              <textarea id="repDesc" rows="4" placeholder="Describe the issue clearly (min 10 chars)…" maxlength="500"
+                oninput="document.getElementById('descLen').textContent=this.value.length;toggleSMSPreview()"></textarea>
+              <div class="char-ct"><span id="descLen">0</span>/500</div>
+            </div>
+
+            <!-- Location -->
+            <div class="field">
+              <label>Location</label>
+              <div class="loc-row">
+                <div class="loc-display" id="locDisplay"><span>📍</span><span id="locText">Not detected</span></div>
+                <button type="button" class="btn-detect" onclick="detectLocation()">📡 Detect</button>
+              </div>
+              <small class="hint">Location is auto-captured on submit or click Detect.</small>
+            </div>
+
+            <!-- Address (manual) -->
+            <div class="field">
+              <label>Landmark / Address <span style="color:var(--muted);font-size:.7rem">(optional)</span></label>
+              <input type="text" id="repAddress" placeholder="e.g. Near City Hospital, MG Road" class="text-input" />
+            </div>
+
+            <!-- Tags -->
+            <div class="field">
+              <label>Tags <span style="color:var(--muted);font-size:.7rem">(optional, comma separated)</span></label>
+              <input type="text" id="repTags" placeholder="e.g. urgent, school zone, accident prone" class="text-input" />
+            </div>
+
+            <!-- Offline SMS -->
+            <div class="field">
+              <label class="toggle-label">
+                <input type="checkbox" id="offlineMode" onchange="toggleSMSPreview()" />
+                <span class="tgl-track"><span class="tgl-thumb"></span></span>
+                &nbsp;📱 Offline SMS Mode
+              </label>
+            </div>
+            <div id="smsPreview" class="sms-preview hidden"></div>
+
+            <!-- AI / Dup / Error -->
+            <div id="aiStatus"   class="ai-status  hidden"></div>
+            <div id="dupWarning" class="dup-warning hidden"></div>
+            <div id="repError"   class="error-box  hidden"></div>
+
+            <button type="submit" class="btn-submit" id="repSubmitBtn">
+              <span id="repSubmitLabel">🚀 Submit Report</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Tips sidebar -->
+        <div class="tips-panel">
+          <div class="card">
+            <h4>💡 Tips</h4>
+            <ul class="tips-list">
+              <li>📸 Take a clear, close-up photo</li>
+              <li>📍 Enable GPS for accurate mapping</li>
+              <li>✍️ Write 10+ char description</li>
+              <li>🏷️ Add tags to help categorize</li>
+              <li>🚫 Avoid submitting duplicates</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h4>🎁 Points System</h4>
+            <div class="reward-row"><span>Valid Report</span><span class="pts-badge green">+10</span></div>
+            <div class="reward-row"><span>Admin Verified</span><span class="pts-badge green">+20</span></div>
+            <div class="reward-row"><span>Upvote Given</span><span class="pts-badge blue">+5</span></div>
+            <div class="reward-row"><span>Comment Added</span><span class="pts-badge blue">+2</span></div>
+            <div class="reward-row"><span>Duplicate</span><span class="pts-badge grey">0</span></div>
+            <div class="reward-row"><span>Fake Report</span><span class="pts-badge red">−15</span></div>
+          </div>
+          <div class="card">
+            <h4>🏅 Levels</h4>
+            <div class="reward-row"><span>🌱 Beginner</span><span class="pts-badge grey">0–49</span></div>
+            <div class="reward-row"><span>🏙️ Active Citizen</span><span class="pts-badge blue">50–149</span></div>
+            <div class="reward-row"><span>🛡️ Road Guardian</span><span class="pts-badge green">150–299</span></div>
+            <div class="reward-row"><span>🦸 City Hero</span><span class="pts-badge gold">300+</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ MAP VIEW ═══ -->
+  <div id="view-map" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>🗺️ Issue Map</h2><p>All reported road issues</p></div>
+      <div class="filter-bar card">
+        <select id="filterType" onchange="applyFilters()">
+          <option value="">All Types</option>
+          <option>Pothole</option><option>Water Logging</option><option>Road Crack</option>
+          <option>Garbage</option><option>Streetlight Issue</option><option>Footpath Damage</option><option>Other</option>
+        </select>
+        <select id="filterStatus" onchange="applyFilters()">
+          <option value="">All Status</option>
+          <option>Pending</option><option>In Progress</option><option>Completed</option>
+        </select>
+        <select id="filterSeverity" onchange="applyFilters()">
+          <option value="">All Severity</option>
+          <option>Low</option><option>Medium</option><option>High</option><option>Critical</option>
+        </select>
+        <input type="text" id="searchInput" placeholder="🔍 Search…" oninput="applyFilters()" />
+        <button class="btn-sm" onclick="resetFilters()">Reset</button>
+        <button class="btn-sm accent" onclick="exportCSV()">⬇ Export CSV</button>
+      </div>
+      <div id="map" class="map-box"></div>
+      <div class="section-head" style="margin-top:24px">
+        <h3>Reports <span class="count-badge" id="filteredCount">0</span></h3>
+      </div>
+      <div id="allReportsList" class="reports-grid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ ANALYTICS ═══ -->
+  <div id="view-analytics" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>📊 Analytics</h2><p>Platform insights and trends</p></div>
+      <div class="stats-row" id="analyticsStats"></div>
+      <div class="analytics-grid">
+        <div class="card chart-card">
+          <h4>Reports by Type</h4>
+          <div id="chartByType" class="bar-chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h4>Reports by Status</h4>
+          <div id="chartByStatus" class="bar-chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h4>Reports by Severity</h4>
+          <div id="chartBySeverity" class="bar-chart"></div>
+        </div>
+        <div class="card chart-card">
+          <h4>Activity (Last 7 Days)</h4>
+          <div id="chartActivity" class="bar-chart"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ LEADERBOARD ═══ -->
+  <div id="view-leaderboard" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>🏆 Leaderboard</h2><p>Top civic contributors</p></div>
+      <div id="leaderboardList" class="leaderboard-list"></div>
+      <div class="page-head" style="margin-top:32px"><h2>📊 Level Guide</h2></div>
+      <div class="levels-grid">
+        <div class="level-card"><div class="lv-icon">🌱</div><div class="lv-name">Beginner</div><div class="lv-range">0–49 pts</div></div>
+        <div class="level-card"><div class="lv-icon">🏙️</div><div class="lv-name">Active Citizen</div><div class="lv-range">50–149 pts</div></div>
+        <div class="level-card"><div class="lv-icon">🛡️</div><div class="lv-name">Road Guardian</div><div class="lv-range">150–299 pts</div></div>
+        <div class="level-card"><div class="lv-icon">🦸</div><div class="lv-name">City Hero</div><div class="lv-range">300+ pts</div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ PROFILE ═══ -->
+  <div id="view-profile" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>👤 My Profile</h2></div>
+      <div class="profile-grid">
+        <div class="card profile-card">
+          <div class="profile-avatar" id="profileAvatar">U</div>
+          <!-- Editable name -->
+          <div class="edit-name-wrap">
+            <h3 id="profileName">–</h3>
+            <button class="icon-btn-sm" onclick="enableNameEdit()">✏️</button>
+          </div>
+          <input type="text" id="nameEditInput" class="text-input hidden" placeholder="Enter new name" style="text-align:center;margin:6px 0" />
+          <div id="nameEditBtns" class="hidden" style="display:flex;gap:8px;justify-content:center;margin-bottom:8px">
+            <button class="btn-sm accent" onclick="saveName()">Save</button>
+            <button class="btn-sm" onclick="cancelNameEdit()">Cancel</button>
+          </div>
+          <p id="profileEmail" class="muted">–</p>
+          <p id="profilePhone" class="muted" style="font-size:.8rem">–</p>
+          <div class="profile-badge-row"><span id="profileBadge">🌱</span><span id="profileLevel">Beginner</span></div>
+          <div class="profile-pts" id="profilePts">0 pts</div>
+          <div class="progress-wrap"><div class="progress-bar" id="profileProgress" style="width:0%"></div></div>
+          <p class="progress-label" id="progressLabel">0 pts to next level</p>
+          <div class="profile-joined" id="profileJoined"></div>
+        </div>
+        <div class="mini-stats-col">
+          <div class="card mini-stat"><div class="ms-val" id="myReportCount">0</div><div class="ms-label">My Reports</div></div>
+          <div class="card mini-stat"><div class="ms-val" id="myValidCount">0</div><div class="ms-label">Valid</div></div>
+          <div class="card mini-stat"><div class="ms-val" id="myUpvotes">0</div><div class="ms-label">Upvotes Got</div></div>
+          <div class="card mini-stat"><div class="ms-val" id="myRank">–</div><div class="ms-label">Rank</div></div>
+        </div>
+      </div>
+
+      <!-- My reports with delete -->
+      <div class="section-head">
+        <h3>My Reports</h3>
+        <button class="btn-sm danger" onclick="deleteAllMyReports()" id="deleteAllBtn" style="display:none">🗑 Delete All Mine</button>
+      </div>
+      <div id="myReportsList" class="reports-grid"></div>
+    </div>
+  </div>
+
+  <!-- ═══ ADMIN ═══ -->
+  <div id="view-admin" class="view">
+    <div class="view-inner">
+      <div class="page-head"><h2>⚙️ Admin Dashboard</h2><p>Manage reports and users</p></div>
+      <div class="admin-tabs">
+        <button class="admin-tab active" id="atReports" onclick="switchAdminTab('reports')">📋 Reports</button>
+        <button class="admin-tab"        id="atUsers"   onclick="switchAdminTab('users')">👥 Users</button>
+      </div>
+
+      <!-- Reports panel -->
+      <div id="adminReportsPanel">
+        <div class="stats-row" id="adminStats" style="margin:20px 0"></div>
+        <div class="filter-bar card" style="margin-bottom:14px">
+          <select id="adminFilterStatus" onchange="renderAdmin()">
+            <option value="">All Status</option>
+            <option>Pending</option><option>In Progress</option><option>Completed</option>
+          </select>
+          <select id="adminFilterAI" onchange="renderAdmin()">
+            <option value="">All AI Results</option>
+            <option value="valid">Valid</option>
+            <option value="fake">Fake</option>
+          </select>
+          <button class="btn-sm danger" onclick="deleteAllReports()">🗑 Delete All Reports</button>
+        </div>
+        <div class="card" style="overflow-x:auto;padding:0">
+          <table class="admin-table">
+            <thead>
+              <tr><th>Photo</th><th>Reporter</th><th>Type</th><th>Description</th><th>Coords</th><th>AI</th><th>Status</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="adminTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Users panel -->
+      <div id="adminUsersPanel" class="hidden">
+        <div class="card" style="overflow-x:auto;padding:0;margin-top:20px">
+          <table class="admin-table">
+            <thead>
+              <tr><th>Avatar</th><th>Name</th><th>Email</th><th>Phone</th><th>Role</th><th>Points</th><th>Level</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="adminUsersBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- TOAST -->
+<div id="toast" class="toast hidden"></div>
+
+<!-- UPVOTE MODAL -->
+<div id="upvoteModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>⚠️ Duplicate Detected</h3>
+    <p id="upvoteMsg">This issue has already been reported nearby.</p>
+    <div class="modal-actions">
+      <button class="btn-modal-primary"   id="btnUpvote">👍 Upvote Existing (+5 pts)</button>
+      <button class="btn-modal-secondary" onclick="closeUpvoteModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE CONFIRM MODAL -->
+<div id="deleteModal" class="modal-overlay hidden">
+  <div class="modal-box">
+    <h3>🗑️ Confirm Delete</h3>
+    <p id="deleteMsg">Are you sure you want to delete this report?</p>
+    <div class="modal-actions">
+      <button class="btn-modal-danger"    id="btnConfirmDelete">Yes, Delete</button>
+      <button class="btn-modal-secondary" onclick="closeDeleteModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- REPORT DETAIL MODAL -->
+<div id="detailModal" class="modal-overlay hidden">
+  <div class="modal-box wide">
+    <div id="detailContent"></div>
+    <div style="margin-top:16px">
+      <h4 style="margin-bottom:10px">💬 Comments</h4>
+      <div id="detailComments" class="comments-list"></div>
+      <div class="comment-input-row">
+        <input type="text" id="commentInput" placeholder="Add a comment…" class="text-input" />
+        <button class="btn-sm accent" onclick="submitComment()">Post</button>
+      </div>
+    </div>
+    <button class="btn-modal-secondary" style="margin-top:16px;width:100%" onclick="closeDetailModal()">Close</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
